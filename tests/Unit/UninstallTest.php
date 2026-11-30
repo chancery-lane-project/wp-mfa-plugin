@@ -31,6 +31,7 @@ class UninstallTest extends TestCase {
         update_option( 'markdown_for_agents_options', [] );
         update_option( 'markdown_for_agents_job', [ 'status' => 'running' ] );
         update_option( 'markdown_for_agents_job_tick_lock', [ 'token' => 't' ] );
+        update_option( 'markdown_for_agents_cli_run', [ 'types' => [ 'post' ] ] );
         wp_schedule_single_event( time() + 1, 'markdown_for_agents_process_batch' );
         wp_schedule_event( time() + 3600, 'hourly', 'markdown_for_agents_job_watchdog' );
 
@@ -38,6 +39,7 @@ class UninstallTest extends TestCase {
 
         $this->assertFalse( get_option( 'markdown_for_agents_job' ) );
         $this->assertFalse( get_option( 'markdown_for_agents_job_tick_lock' ) );
+        $this->assertFalse( get_option( 'markdown_for_agents_cli_run' ) );
         $this->assertFalse( wp_next_scheduled( 'markdown_for_agents_process_batch' ) );
         $this->assertFalse( wp_next_scheduled( 'markdown_for_agents_job_watchdog' ) );
     }

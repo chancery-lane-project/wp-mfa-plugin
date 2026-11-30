@@ -61,6 +61,24 @@ class PostTypeStageTest extends TestCase {
         $this->assertSame( 0, $stage->count_total() );
     }
 
+    public function test_count_remaining_from_the_start_is_the_published_count(): void {
+        $this->assertSame( 3, $this->stage()->count_remaining( 0 ) );
+        $this->assertSame( [], $this->wpdb->queries );
+    }
+
+    public function test_count_remaining_after_a_cursor_counts_later_ids(): void {
+        $this->wpdb->mock_get_var = '2';
+
+        $this->assertSame( 2, $this->stage()->count_remaining( 40 ) );
+
+        $sql = $this->wpdb->queries[0]['query'];
+        $this->assertStringContainsString( 'SELECT COUNT(*)', $sql );
+        $this->assertStringContainsString( 'post_type = %s', $sql );
+        $this->assertStringContainsString( "post_status = 'publish'", $sql );
+        $this->assertStringContainsString( 'ID > %d', $sql );
+        $this->assertSame( [ 'post', 40 ], $this->wpdb->queries[0]['args'] );
+    }
+
     public function test_batch_query_is_cursor_paginated_with_no_offset(): void {
         $this->wpdb->mock_get_col_queue = [ [ '4', '5' ] ];
         $this->given_post( 4 );

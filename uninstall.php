@@ -39,6 +39,8 @@ wp_clear_scheduled_hook( 'markdown_for_agents_rebuild_bundle' );
 // classes here would fatal. Do not "tidy" these into constants.
 delete_option( 'markdown_for_agents_job' );
 delete_option( 'markdown_for_agents_job_tick_lock' );
+// Likewise the position of an interrupted `wp markdown-agents generate` run.
+delete_option( 'markdown_for_agents_cli_run' );
 wp_clear_scheduled_hook( 'markdown_for_agents_process_batch' );
 wp_clear_scheduled_hook( 'markdown_for_agents_job_watchdog' );
 wp_clear_scheduled_hook( 'markdown_for_agents_prune_stats' );

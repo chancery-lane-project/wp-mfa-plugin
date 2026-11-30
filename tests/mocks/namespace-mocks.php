@@ -60,3 +60,41 @@ namespace Tclp\WpMarkdownForAgents\Negotiate {
         throw new \RuntimeException( 'readfile_mock: ' . $filename );
     }
 }
+
+namespace Tclp\WpMarkdownForAgents\CLI {
+    /**
+     * Namespace-scoped stub for PHP's usleep() built-in, so `--sleep` tests
+     * record the pause instead of waiting for it.
+     */
+    function usleep( int $microseconds ): void {
+        $GLOBALS['_mock_usleeps'][] = $microseconds;
+    }
+}
+
+namespace WP_CLI\Utils {
+    /**
+     * Stand-in for WP-CLI's progress bar. Records the label, total and ticks
+     * in $GLOBALS['_mock_progress_bars'] so tests can check what the user sees.
+     */
+    function make_progress_bar( string $message, int $count ): object {
+        $index                                      = count( $GLOBALS['_mock_progress_bars'] ?? [] );
+        $GLOBALS['_mock_progress_bars'][ $index ] = [
+            'message'  => $message,
+            'total'    => $count,
+            'ticks'    => 0,
+            'finished' => false,
+        ];
+
+        return new class( $index ) {
+            public function __construct( private int $index ) {}
+
+            public function tick( int $increment = 1 ): void {
+                $GLOBALS['_mock_progress_bars'][ $this->index ]['ticks'] += $increment;
+            }
+
+            public function finish(): void {
+                $GLOBALS['_mock_progress_bars'][ $this->index ]['finished'] = true;
+            }
+        };
+    }
+}

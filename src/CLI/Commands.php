@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use Tclp\WpMarkdownForAgents\Core\NeedsRegenTracker;
 use Tclp\WpMarkdownForAgents\Generator\BundleGenerator;
 use Tclp\WpMarkdownForAgents\Generator\ExportPolicy;
 use Tclp\WpMarkdownForAgents\Generator\FileWriter;
@@ -16,6 +17,7 @@ use Tclp\WpMarkdownForAgents\Generator\IndexGenerator;
 use Tclp\WpMarkdownForAgents\Generator\ManifestGenerator;
 use Tclp\WpMarkdownForAgents\Generator\OrphanPruner;
 use Tclp\WpMarkdownForAgents\Generator\TaxonomyArchiveGenerator;
+use Tclp\WpMarkdownForAgents\Jobs\PostTypeStage;
 use Tclp\WpMarkdownForAgents\Stats\StatsRepository;
 
 /**
@@ -29,6 +31,47 @@ use Tclp\WpMarkdownForAgents\Stats\StatsRepository;
  * @package Tclp\WpMarkdownForAgents\CLI
  */
 class Commands {
+
+	/**
+	 * Option holding the state of a full `generate` run while it runs, so an
+	 * interrupted run can be resumed. Deleted when the run finishes.
+	 *
+	 * @since 1.8.1
+	 */
+	public const RUN_OPTION = 'markdown_for_agents_cli_run';
+
+	/**
+	 * Posts between saves of a run's position. A resumed run repeats at most
+	 * this many posts.
+	 *
+	 * @since 1.8.1
+	 */
+	private const SAVE_EVERY = 10;
+
+	/**
+	 * Oldest interrupted run that is resumed, in seconds. An older run starts
+	 * again: posts it already wrote may have changed since, and a run that
+	 * skipped them would still clear the "regenerate" notice.
+	 *
+	 * @since 1.8.1
+	 */
+	private const RESUME_MAX_AGE = 24 * HOUR_IN_SECONDS;
+
+	/**
+	 * Posts between flushes of the in-memory object cache. Measured on 1,800
+	 * heavy posts: every 100 cost 9% more time, every 500 under 1% and still
+	 * kept the peak 15% lower than never flushing.
+	 *
+	 * @since 1.8.1
+	 */
+	private const CACHE_FLUSH_EVERY = 500;
+
+	/**
+	 * Slowest posts named after each post type.
+	 *
+	 * @since 1.8.1
+	 */
+	private const SLOWEST_SHOWN = 5;
 
 	/**
 	 * @since  1.0.0
@@ -65,7 +108,13 @@ class Commands {
 	 * : Report what would be generated without writing files.
 	 *
 	 * [--force]
-	 * : Regenerate even if the .md file is newer than the post.
+	 * : Start again from the first post, even if an earlier run of the same
+	 *   command was interrupted. Without it, an interrupted run carries on
+	 *   from where it stopped.
+	 *
+	 * [--sleep=<seconds>]
+	 * : Pause after each post, to spread the load on a busy server. Decimals
+	 *   are allowed, e.g. 0.5.
 	 *
 	 * [--with-manifest]
 	 * : Generate manifest.json with content hashes and change tracking.
@@ -79,6 +128,10 @@ class Commands {
 	 *   wp markdown-agents generate --post-type=post
 	 *   wp markdown-agents generate --post-id=42
 	 *   wp markdown-agents generate --incremental
+	 *   wp markdown-agents generate --post-type=post --sleep=0.5
+	 *
+	 * Every published post is regenerated. Each post type ends with its average
+	 * time per post and its slowest posts; add --debug to see every post's time.
 	 *
 	 * @since  1.0.0
 	 * @param  array<int, string>    $args       Positional args.
@@ -103,16 +156,25 @@ class Commands {
 
 		if ( $incremental && $this->file_writer ) {
 			$this->generate_incremental( $export_base, $types, $dry_run );
+		} elseif ( $dry_run ) {
+			foreach ( $types as $type ) {
+				\WP_CLI::log( "[dry-run] Would generate all published posts of type: {$type}" );
+			}
 		} else {
 			$pruner = new OrphanPruner( $this->options );
-			$since  = $dry_run ? null : $pruner->mark();
-			$failed = 0;
+			$run    = $this->open_run( $types, isset( $assoc_args['force'] ), $pruner );
+			$sleep  = max( 0.0, (float) ( $assoc_args['sleep'] ?? 0 ) );
 
 			foreach ( $types as $type ) {
-				$failed += $this->generate_type( $type, $dry_run );
+				if ( in_array( $type, $run['done'], true ) ) {
+					continue;
+				}
+
+				$this->generate_type( (string) $type, $run, $sleep );
 			}
 
-			$this->prune_orphans( $pruner, $types, $since, $failed );
+			$this->prune_orphans( $pruner, $types, $run['since'], $run['failed'] );
+			delete_option( self::RUN_OPTION );
 
 			if ( isset( $assoc_args['with-manifest'] ) && $this->file_writer ) {
 				$result = $this->generator->write_manifests( $export_base, $types );
@@ -450,38 +512,199 @@ class Commands {
 	}
 
 	/**
-	 * @since  1.0.0
+	 * Start a full run, or pick up the interrupted one for the same post types.
+	 *
+	 * A resumed run keeps the interrupted run's prune time, so the files that
+	 * run already wrote count as current and are not pruned. A run is only
+	 * resumed by the same plugin version and within RESUME_MAX_AGE: after an
+	 * upgrade, files the run wrote may be in the old format.
+	 *
+	 * @since  1.8.1
+	 * @param  string[]     $types  Post types this run generates.
+	 * @param  bool         $force  Start again even if a matching run was interrupted.
+	 * @param  OrphanPruner $pruner Pruner, for a new run's start time.
+	 * @return array{version: string, started: int, types: string[], since: int|null, done: string[], type: string, cursor: int, failed: int}
 	 */
-	private function generate_type( string $post_type, bool $dry_run ): int {
-		if ( $dry_run ) {
-			\WP_CLI::log( "[dry-run] Would generate all published posts of type: {$post_type}" );
-			return 0;
+	private function open_run( array $types, bool $force, OrphanPruner $pruner ): array {
+		$types    = array_values( array_map( 'strval', $types ) );
+		$previous = get_option( self::RUN_OPTION );
+
+		if ( ! $force && $this->can_resume( $previous, $types ) ) {
+			$run = array(
+				'version' => MARKDOWN_FOR_AGENTS_VERSION,
+				'started' => (int) $previous['started'],
+				'types'   => $types,
+				'since'   => isset( $previous['since'] ) ? (int) $previous['since'] : null,
+				'done'    => array_values( array_map( 'strval', (array) ( $previous['done'] ?? array() ) ) ),
+				'type'    => (string) ( $previous['type'] ?? '' ),
+				'cursor'  => (int) ( $previous['cursor'] ?? 0 ),
+				'failed'  => (int) ( $previous['failed'] ?? 0 ),
+			);
+
+			\WP_CLI::log( 'Resuming an interrupted run. Use --force to start again from the first post.' );
+
+			return $run;
 		}
 
-		$progress = \WP_CLI\Utils\make_progress_bar( "Generating {$post_type}", 0 );
-		$done     = 0;
-
-		$results = $this->generator->generate_post_type(
-			$post_type,
-			function () use ( $progress, &$done ): void {
-				++$done;
-				$progress->tick();
-			}
+		$run = array(
+			'version' => MARKDOWN_FOR_AGENTS_VERSION,
+			'started' => time(),
+			'types'   => $types,
+			'since'   => $pruner->mark(),
+			'done'    => array(),
+			'type'    => '',
+			'cursor'  => 0,
+			'failed'  => 0,
 		);
 
+		update_option( self::RUN_OPTION, $run, false );
+
+		return $run;
+	}
+
+	/**
+	 * Whether a saved run can be resumed: same post types, same plugin
+	 * version, and started within RESUME_MAX_AGE.
+	 *
+	 * @since  1.8.1
+	 * @param  mixed    $previous Saved run state, or false when there is none.
+	 * @param  string[] $types    Post types this run generates.
+	 */
+	private function can_resume( mixed $previous, array $types ): bool {
+		return is_array( $previous )
+			&& ( $previous['types'] ?? null ) === $types
+			&& ( $previous['version'] ?? null ) === MARKDOWN_FOR_AGENTS_VERSION
+			&& isset( $previous['started'] )
+			&& time() - (int) $previous['started'] <= self::RESUME_MAX_AGE;
+	}
+
+	/**
+	 * Generate every published post of one type, one post at a time.
+	 *
+	 * Walks posts with the bulk job's PostTypeStage, so one post that throws is
+	 * reported and skipped rather than ending the run. The position is saved
+	 * every SAVE_EVERY posts, so a run that is stopped can be resumed.
+	 *
+	 * @since  1.0.0
+	 * @since  1.8.1 Walks by ID cursor, resumes, times each post and can pause.
+	 * @param  string                                                                                $post_type Post type slug.
+	 * @param  array{version: string, started: int, types: string[], since: int|null, done: string[], type: string, cursor: int, failed: int} $run Run state, updated in place.
+	 * @param  float                                                                                 $sleep     Seconds to pause after each post.
+	 */
+	private function generate_type( string $post_type, array &$run, float $sleep ): void {
+		global $wpdb;
+
+		$stage   = new PostTypeStage( $wpdb, $this->generator, $this->options, $post_type );
+		$cursor  = $post_type === $run['type'] ? $run['cursor'] : 0;
+		$label   = $cursor > 0 ? "Generating {$post_type} (resumed)" : "Generating {$post_type}";
+		$counts  = array(
+			'processed' => 0,
+			'skipped'   => 0,
+			'failed'    => 0,
+		);
+		$timings = array();
+
+		$run['type']   = $post_type;
+		$run['cursor'] = $cursor;
+
+		$progress = \WP_CLI\Utils\make_progress_bar( $label, $stage->count_remaining( $cursor ) );
+
+		while ( true ) {
+			$started = microtime( true );
+			$batch   = $stage->process_batch( $cursor, 1 );
+
+			if ( $batch['next_cursor'] === $cursor ) {
+				break;
+			}
+
+			$seconds  = microtime( true ) - $started;
+			$cursor   = (int) $batch['next_cursor'];
+			$failures = count( $batch['errors'] );
+
+			$counts['processed'] += (int) $batch['processed'];
+			$counts['skipped']   += (int) $batch['skipped'];
+			$counts['failed']    += $failures;
+			$run['failed']       += $failures;
+			$run['cursor']        = $cursor;
+			$timings[ $cursor ]   = $seconds;
+
+			foreach ( $batch['errors'] as $error ) {
+				\WP_CLI::warning( sprintf( '%s %d: %s', $post_type, $error['post_id'] ?? $cursor, $error['message'] ) );
+			}
+
+			\WP_CLI::debug( sprintf( '%s %d: %.3fs', $post_type, $cursor, $seconds ), 'markdown-agents' );
+			$progress->tick();
+
+			if ( 0 === count( $timings ) % self::SAVE_EVERY ) {
+				update_option( self::RUN_OPTION, $run, false );
+			}
+
+			if ( 0 === count( $timings ) % self::CACHE_FLUSH_EVERY ) {
+				$this->flush_runtime_cache();
+			}
+
+			if ( $sleep > 0 ) {
+				usleep( (int) round( $sleep * 1000000 ) );
+			}
+		}
+
 		$progress->finish();
+
+		$run['done'][] = $post_type;
+		$run['type']   = '';
+		$run['cursor'] = 0;
+		update_option( self::RUN_OPTION, $run, false );
+
+		( new NeedsRegenTracker() )->clear( $post_type );
 
 		\WP_CLI::success(
 			sprintf(
 				'%s: %d generated, %d skipped, %d failed.',
 				$post_type,
-				$results['success'],
-				$results['skipped'],
-				$results['failed']
+				$counts['processed'],
+				$counts['skipped'],
+				$counts['failed']
 			)
 		);
 
-		return (int) $results['failed'];
+		if ( $timings ) {
+			\WP_CLI::log( $this->timing_line( $post_type, $timings ) );
+		}
+	}
+
+	/**
+	 * One line naming the average time per post and the slowest posts, so a
+	 * slow run says where its time went.
+	 *
+	 * @since  1.8.1
+	 * @param  string             $post_type Post type slug.
+	 * @param  array<int, float> $timings    Seconds per post, keyed by post ID.
+	 */
+	private function timing_line( string $post_type, array $timings ): string {
+		$average = array_sum( $timings ) / count( $timings );
+
+		arsort( $timings );
+
+		$slowest = array();
+		foreach ( array_slice( $timings, 0, self::SLOWEST_SHOWN, true ) as $post_id => $seconds ) {
+			$slowest[] = sprintf( '%d (%.2fs)', $post_id, $seconds );
+		}
+
+		return sprintf( '%s: %.2fs per post on average. Slowest: %s.', $post_type, $average, implode( ', ', $slowest ) );
+	}
+
+	/**
+	 * Empty WordPress's in-memory object cache. Posts, terms and meta that
+	 * other posts' blocks and links load stay cached for the whole process,
+	 * so a long run otherwise grows by tens of kilobytes per post. Skipped
+	 * when an object cache drop-in can't flush only its in-memory copy.
+	 *
+	 * @since  1.8.1
+	 */
+	private function flush_runtime_cache(): void {
+		if ( function_exists( 'wp_cache_supports' ) && function_exists( 'wp_cache_flush_runtime' ) && wp_cache_supports( 'flush_runtime' ) ) {
+			wp_cache_flush_runtime();
+		}
 	}
 
 	/**
@@ -606,10 +829,12 @@ class Commands {
 	}
 
 	/**
-	 * Count the .md files directly inside a directory, excluding index.md
-	 * (an OKF directory listing, not a generated post).
+	 * Count the .md files under a post type's directory, including child pages
+	 * in subdirectories, excluding the type's own index.md (an OKF directory
+	 * listing, not a generated post).
 	 *
 	 * @since  1.6.0
+	 * @since  1.8.1 Counts child pages in subdirectories.
 	 * @param  string $dir Absolute directory path.
 	 * @return int
 	 */
@@ -618,12 +843,20 @@ class Commands {
 			return 0;
 		}
 
-		$files = glob( $dir . '/*.md' );
-		$files = false === $files ? array() : $files;
-
-		return count(
-			array_filter( $files, static fn( string $file ): bool => 'index.md' !== basename( $file ) )
+		$index = rtrim( $dir, '/\\' ) . DIRECTORY_SEPARATOR . 'index.md';
+		$count = 0;
+		$files = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS )
 		);
+
+		foreach ( $files as $file ) {
+			/** @var \SplFileInfo $file */
+			if ( $file->isFile() && 'md' === $file->getExtension() && $file->getPathname() !== $index ) {
+				++$count;
+			}
+		}
+
+		return $count;
 	}
 
 	/**

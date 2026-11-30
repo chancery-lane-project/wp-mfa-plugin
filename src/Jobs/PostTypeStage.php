@@ -61,6 +61,30 @@ final class PostTypeStage implements Stage {
 	}
 
 	/**
+	 * Published posts of this type after a cursor, for a resumed run's
+	 * progress. From the start (cursor 0) it is count_total(), with no query.
+	 *
+	 * @since  1.8.1
+	 * @param  int $cursor Highest post ID already processed.
+	 */
+	public function count_remaining( int $cursor ): int {
+		if ( $cursor <= 0 ) {
+			return $this->count_total();
+		}
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Same ID-cursor shape as process_batch(); only $this->wpdb->posts is interpolated.
+		return (int) $this->wpdb->get_var(
+			$this->wpdb->prepare(
+				"SELECT COUNT(*) FROM {$this->wpdb->posts}
+				 WHERE post_type = %s AND post_status = 'publish' AND ID > %d",
+				$this->post_type,
+				$cursor
+			)
+		);
+		// phpcs:enable
+	}
+
+	/**
 	 * @since  1.7.0
 	 * @param  int $cursor Highest post ID already processed in this stage.
 	 * @param  int $limit  Maximum posts to process.
