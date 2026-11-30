@@ -153,6 +153,8 @@ class GenerateCommandTest extends TestCase {
 		update_option(
 			'markdown_for_agents_cli_run',
 			[
+				'version' => MARKDOWN_FOR_AGENTS_VERSION,
+				'started' => time(),
 				'types'  => [ 'post', 'page' ],
 				'since'  => 100,
 				'done'   => [ 'post' ],
@@ -178,6 +180,8 @@ class GenerateCommandTest extends TestCase {
 		update_option(
 			'markdown_for_agents_cli_run',
 			[
+				'version' => MARKDOWN_FOR_AGENTS_VERSION,
+				'started' => time(),
 				'types'  => [ 'post' ],
 				'since'  => 100,
 				'done'   => [],
@@ -199,6 +203,8 @@ class GenerateCommandTest extends TestCase {
 		update_option(
 			'markdown_for_agents_cli_run',
 			[
+				'version' => MARKDOWN_FOR_AGENTS_VERSION,
+				'started' => time(),
 				'types'  => [ 'page' ],
 				'since'  => 100,
 				'done'   => [],
@@ -213,6 +219,42 @@ class GenerateCommandTest extends TestCase {
 		$this->commands( [ 'post', 'page' ] )->generate( [], [ 'post-type' => 'post' ] );
 
 		$this->assertSame( [ [ 'post', 0, 1 ], [ 'post', 3, 1 ] ], $this->id_query_args() );
+	}
+
+	/**
+	 * @dataProvider stale_runs
+	 */
+	public function test_stale_run_does_not_resume( string $version, int $age ): void {
+		update_option(
+			'markdown_for_agents_cli_run',
+			[
+				'version' => $version,
+				'started' => time() - $age,
+				'types'   => [ 'post' ],
+				'since'   => 100,
+				'done'    => [],
+				'type'    => 'post',
+				'cursor'  => 40,
+				'failed'  => 0,
+			]
+		);
+		$this->given_posts( 'post', [ 3 ] );
+		$this->generator->method( 'generate_post' )->willReturn( true );
+
+		$this->commands( [ 'post' ] )->generate( [], [] );
+
+		$this->assertSame( [ [ 'post', 0, 1 ], [ 'post', 3, 1 ] ], $this->id_query_args() );
+		$this->assertNull( $this->log_starting( 'Resuming an interrupted run' ) );
+	}
+
+	/**
+	 * @return array<string, array{string, int}>
+	 */
+	public static function stale_runs(): array {
+		return [
+			'older plugin version' => [ '0.9.0', 60 ],
+			'older than a day'     => [ MARKDOWN_FOR_AGENTS_VERSION, 25 * HOUR_IN_SECONDS ],
+		];
 	}
 
 	public function test_sleep_pauses_between_posts(): void {

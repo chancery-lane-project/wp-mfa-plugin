@@ -3,7 +3,7 @@ Contributors: chancerylaneproject
 Tags: markdown, ai, llm, content negotiation, agents
 Requires at least: 6.3
 Tested up to: 7.2.0
-Stable tag: 1.8.1-rc.2
+Stable tag: 1.8.1
 Requires PHP: 8.1
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -325,7 +325,7 @@ wp markdown-agents generate-taxonomies --dry-run
 * Fix: a full `wp markdown-agents generate` now clears the "regenerate" notice in wp-admin for each post type it finishes, as the background job already did. Sites that regenerated from the command line were still told to regenerate.
 * Fix: `wp markdown-agents status` now counts child pages, which are exported to subfolders (`city/boston/trends.md`) since 1.7.3. They were reported as missing; on one site, 93 city child pages that were there all along.
 * Fix: one post that throws an error no longer stops `wp markdown-agents generate`. The post's ID and the error are shown, the run carries on, and old files are kept as they are when any post fails.
-* Feature: an interrupted `wp markdown-agents generate` carries on where it stopped when you run the same command again, repeating at most 10 posts. `--force` starts again from the first post; it was documented before but did nothing.
+* Feature: an interrupted `wp markdown-agents generate` carries on where it stopped when you run the same command again within a day, with the same plugin version, repeating at most 10 posts. `--force` starts again from the first post; it was documented before but did nothing.
 * Feature: `wp markdown-agents generate` ends each post type with its average time per post and its five slowest post IDs, so a slow run shows where the time goes. `--debug=markdown-agents` logs every post's time.
 * Feature: `wp markdown-agents generate --sleep=<seconds>` pauses after each post, to spread the load on a busy server.
 * Performance: long command-line runs use less memory. WordPress's in-memory cache is emptied every 500 posts; on a test site with 1,800 heavy posts the peak fell from 122 MB to 105 MB, for under 1% more time.

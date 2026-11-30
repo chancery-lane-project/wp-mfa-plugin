@@ -49,6 +49,15 @@ class Commands {
 	private const SAVE_EVERY = 10;
 
 	/**
+	 * Oldest interrupted run that is resumed, in seconds. An older run starts
+	 * again: posts it already wrote may have changed since, and a run that
+	 * skipped them would still clear the "regenerate" notice.
+	 *
+	 * @since 1.8.1
+	 */
+	private const RESUME_MAX_AGE = 24 * HOUR_IN_SECONDS;
+
+	/**
 	 * Posts between flushes of the in-memory object cache. Measured on 1,800
 	 * heavy posts: every 100 cost 9% more time, every 500 under 1% and still
 	 * kept the peak 15% lower than never flushing.
@@ -506,26 +515,30 @@ class Commands {
 	 * Start a full run, or pick up the interrupted one for the same post types.
 	 *
 	 * A resumed run keeps the interrupted run's prune time, so the files that
-	 * run already wrote count as current and are not pruned.
+	 * run already wrote count as current and are not pruned. A run is only
+	 * resumed by the same plugin version and within RESUME_MAX_AGE: after an
+	 * upgrade, files the run wrote may be in the old format.
 	 *
 	 * @since  1.8.1
 	 * @param  string[]     $types  Post types this run generates.
 	 * @param  bool         $force  Start again even if a matching run was interrupted.
 	 * @param  OrphanPruner $pruner Pruner, for a new run's start time.
-	 * @return array{types: string[], since: int|null, done: string[], type: string, cursor: int, failed: int}
+	 * @return array{version: string, started: int, types: string[], since: int|null, done: string[], type: string, cursor: int, failed: int}
 	 */
 	private function open_run( array $types, bool $force, OrphanPruner $pruner ): array {
 		$types    = array_values( array_map( 'strval', $types ) );
 		$previous = get_option( self::RUN_OPTION );
 
-		if ( ! $force && is_array( $previous ) && ( $previous['types'] ?? null ) === $types ) {
+		if ( ! $force && $this->can_resume( $previous, $types ) ) {
 			$run = array(
-				'types'  => $types,
-				'since'  => isset( $previous['since'] ) ? (int) $previous['since'] : null,
-				'done'   => array_values( array_map( 'strval', (array) ( $previous['done'] ?? array() ) ) ),
-				'type'   => (string) ( $previous['type'] ?? '' ),
-				'cursor' => (int) ( $previous['cursor'] ?? 0 ),
-				'failed' => (int) ( $previous['failed'] ?? 0 ),
+				'version' => MARKDOWN_FOR_AGENTS_VERSION,
+				'started' => (int) $previous['started'],
+				'types'   => $types,
+				'since'   => isset( $previous['since'] ) ? (int) $previous['since'] : null,
+				'done'    => array_values( array_map( 'strval', (array) ( $previous['done'] ?? array() ) ) ),
+				'type'    => (string) ( $previous['type'] ?? '' ),
+				'cursor'  => (int) ( $previous['cursor'] ?? 0 ),
+				'failed'  => (int) ( $previous['failed'] ?? 0 ),
 			);
 
 			\WP_CLI::log( 'Resuming an interrupted run. Use --force to start again from the first post.' );
@@ -534,17 +547,35 @@ class Commands {
 		}
 
 		$run = array(
-			'types'  => $types,
-			'since'  => $pruner->mark(),
-			'done'   => array(),
-			'type'   => '',
-			'cursor' => 0,
-			'failed' => 0,
+			'version' => MARKDOWN_FOR_AGENTS_VERSION,
+			'started' => time(),
+			'types'   => $types,
+			'since'   => $pruner->mark(),
+			'done'    => array(),
+			'type'    => '',
+			'cursor'  => 0,
+			'failed'  => 0,
 		);
 
 		update_option( self::RUN_OPTION, $run, false );
 
 		return $run;
+	}
+
+	/**
+	 * Whether a saved run can be resumed: same post types, same plugin
+	 * version, and started within RESUME_MAX_AGE.
+	 *
+	 * @since  1.8.1
+	 * @param  mixed    $previous Saved run state, or false when there is none.
+	 * @param  string[] $types    Post types this run generates.
+	 */
+	private function can_resume( mixed $previous, array $types ): bool {
+		return is_array( $previous )
+			&& ( $previous['types'] ?? null ) === $types
+			&& ( $previous['version'] ?? null ) === MARKDOWN_FOR_AGENTS_VERSION
+			&& isset( $previous['started'] )
+			&& time() - (int) $previous['started'] <= self::RESUME_MAX_AGE;
 	}
 
 	/**
@@ -557,7 +588,7 @@ class Commands {
 	 * @since  1.0.0
 	 * @since  1.8.1 Walks by ID cursor, resumes, times each post and can pause.
 	 * @param  string                                                                                $post_type Post type slug.
-	 * @param  array{types: string[], since: int|null, done: string[], type: string, cursor: int, failed: int} $run Run state, updated in place.
+	 * @param  array{version: string, started: int, types: string[], since: int|null, done: string[], type: string, cursor: int, failed: int} $run Run state, updated in place.
 	 * @param  float                                                                                 $sleep     Seconds to pause after each post.
 	 */
 	private function generate_type( string $post_type, array &$run, float $sleep ): void {

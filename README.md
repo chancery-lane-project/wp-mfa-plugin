@@ -288,7 +288,7 @@ wp markdown-agents generate --debug=markdown-agents
 wp markdown-agents generate --dry-run
 ```
 
-A full `generate` shows a progress bar with the number of posts in each post type, and ends each type with its average time per post and its five slowest post IDs. If a post fails, its ID and the error are shown and the run carries on. The run saves its position every 10 posts: if it is stopped, running the same command again carries on from there (`--force` starts again). A finished post type clears its "regenerate" notice in wp-admin, as the background job does.
+A full `generate` shows a progress bar with the number of posts in each post type, and ends each type with its average time per post and its five slowest post IDs. If a post fails, its ID and the error are shown and the run carries on. The run saves its position every 10 posts: if it is stopped, running the same command again within a day, with the same plugin version, carries on from there (`--force` starts again). A finished post type clears its "regenerate" notice in wp-admin, as the background job does.
 
 ```bash
 
