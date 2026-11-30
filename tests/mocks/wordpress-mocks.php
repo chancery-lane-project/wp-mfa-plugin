@@ -1446,20 +1446,36 @@ if (!function_exists('get_current_screen')) {
 // ---------------------------------------------------------------------------
 
 $GLOBALS['_mock_wp_cli_warnings'] = [];
+$GLOBALS['_mock_wp_cli_logs']     = [];
 
 function reset_mock_wp_cli_warnings(): void {
 	$GLOBALS['_mock_wp_cli_warnings'] = [];
+	$GLOBALS['_mock_wp_cli_logs']     = [];
+	$GLOBALS['_mock_progress_bars']   = [];
 }
 
 function get_mock_wp_cli_warnings(): array {
 	return $GLOBALS['_mock_wp_cli_warnings'];
 }
 
+/** Lines sent through WP_CLI::log(), success() and debug(), in order. */
+function get_mock_wp_cli_logs(): array {
+	return $GLOBALS['_mock_wp_cli_logs'];
+}
+
 if (!class_exists('WP_CLI')) {
 	class WP_CLI {
-		public static function log(string $message): void {}
+		public static function log(string $message): void {
+			$GLOBALS['_mock_wp_cli_logs'][] = $message;
+		}
 
-		public static function success(string $message): void {}
+		public static function debug(string $message, string|bool $group = false): void {
+			$GLOBALS['_mock_wp_cli_logs'][] = 'debug: ' . $message;
+		}
+
+		public static function success(string $message): void {
+			$GLOBALS['_mock_wp_cli_logs'][] = 'success: ' . $message;
+		}
 
 		public static function warning(string $message): void {
 			$GLOBALS['_mock_wp_cli_warnings'][] = $message;

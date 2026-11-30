@@ -86,6 +86,32 @@ class CommandsTest extends TestCase {
         }
     }
 
+    public function test_status_counts_child_page_files_but_not_the_type_index(): void {
+        $dir = sys_get_temp_dir() . '/mfa-count-test-' . uniqid();
+        mkdir( $dir . '/boston', 0777, true );
+        touch( $dir . '/index.md' );
+        touch( $dir . '/boston.md' );
+        touch( $dir . '/boston/trends.md' );
+        touch( $dir . '/boston/index.md' );
+        touch( $dir . '/boston/notes.txt' );
+
+        try {
+            $commands = $this->make_commands( $this->createMock( BundleGenerator::class ) );
+            $method   = new \ReflectionMethod( Commands::class, 'count_post_files' );
+
+            // boston.md, boston/trends.md and boston/index.md (a child page
+            // with the slug "index"); not the type's own index.md listing.
+            $this->assertSame( 3, $method->invoke( $commands, $dir ) );
+            $this->assertSame( 0, $method->invoke( $commands, $dir . '/missing' ) );
+        } finally {
+            foreach ( [ '/boston/trends.md', '/boston/index.md', '/boston/notes.txt', '/boston.md', '/index.md' ] as $file ) {
+                @unlink( $dir . $file );
+            }
+            @rmdir( $dir . '/boston' );
+            @rmdir( $dir );
+        }
+    }
+
     public function test_delete_post_type_rejects_traversing_type(): void {
         // Uploads is a sandbox directory, so '..' from the export base stays
         // inside it. The canary sits where '..' would reach.

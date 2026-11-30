@@ -275,8 +275,22 @@ wp markdown-agents generate --with-manifest
 # Generate a single post type
 wp markdown-agents generate --post-type=post
 
+# Pause half a second after each post, to spread the load on a busy server
+wp markdown-agents generate --sleep=0.5
+
+# Start again from the first post instead of resuming an interrupted run
+wp markdown-agents generate --force
+
+# Log every post's generation time
+wp markdown-agents generate --debug=markdown-agents
+
 # Dry run
 wp markdown-agents generate --dry-run
+```
+
+A full `generate` shows a progress bar with the number of posts in each post type, and ends each type with its average time per post and its five slowest post IDs. If a post fails, its ID and the error are shown and the run carries on. The run saves its position every 10 posts: if it is stopped, running the same command again carries on from there (`--force` starts again). A finished post type clears its "regenerate" notice in wp-admin, as the background job does.
+
+```bash
 
 # Generate taxonomy archives
 wp markdown-agents generate-taxonomies

@@ -3,7 +3,7 @@ Contributors: chancerylaneproject
 Tags: markdown, ai, llm, content negotiation, agents
 Requires at least: 6.3
 Tested up to: 7.2.0
-Stable tag: 1.8.0
+Stable tag: 1.8.1-rc.2
 Requires PHP: 8.1
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -320,6 +320,16 @@ wp markdown-agents generate-taxonomies --dry-run
 
 == Changelog ==
 
+= 1.8.1 =
+* Fix: `wp markdown-agents generate` now shows how many posts each post type has. The progress bar was given no total, so it read 100% from the first post and never showed progress, however long the run.
+* Fix: a full `wp markdown-agents generate` now clears the "regenerate" notice in wp-admin for each post type it finishes, as the background job already did. Sites that regenerated from the command line were still told to regenerate.
+* Fix: `wp markdown-agents status` now counts child pages, which are exported to subfolders (`city/boston/trends.md`) since 1.7.3. They were reported as missing; on one site, 93 city child pages that were there all along.
+* Fix: one post that throws an error no longer stops `wp markdown-agents generate`. The post's ID and the error are shown, the run carries on, and old files are kept as they are when any post fails.
+* Feature: an interrupted `wp markdown-agents generate` carries on where it stopped when you run the same command again, repeating at most 10 posts. `--force` starts again from the first post; it was documented before but did nothing.
+* Feature: `wp markdown-agents generate` ends each post type with its average time per post and its five slowest post IDs, so a slow run shows where the time goes. `--debug=markdown-agents` logs every post's time.
+* Feature: `wp markdown-agents generate --sleep=<seconds>` pauses after each post, to spread the load on a busy server.
+* Performance: long command-line runs use less memory. WordPress's in-memory cache is emptied every 500 posts; on a test site with 1,800 heavy posts the peak fell from 122 MB to 105 MB, for under 1% more time.
+
 = 1.8.0 =
 * Experimental: optional early serving, off unless you switch it on. Copy `mu-plugins/markdown-for-agents-early.php` into `wp-content/mu-plugins/` and Markdown requests are answered before other plugins, the theme and the main query load, using the same triggers, response headers and statistics as before. On one Pressable site that took a Markdown request from 250 ms of CPU and 28 MB to 13 ms and 6 MB. It finds the export from the URL path and serves it only if the file's own permalink matches. It stands aside while anything hooks a serving filter it can't apply, while a regular plugin or the theme hooks one of the two response filters it does apply or moves the uploads directory, and after a plugin or theme change until a full page load has checked again. It leaves any URL it can't match, including the posts page, and any URL with a query string other than `output_format`, to WordPress. Responses carry `X-Markdown-Source: markdown-for-agents-early`. It skips regular plugins and the theme, has been measured on one site only, and may change or be removed; read docs/early-serving.md first.
 * Developer: Markdown responses and their statistics are sent by a new `MarkdownResponder` class shared by both serving routes. No change to hooks or output.
@@ -474,6 +484,9 @@ wp markdown-agents generate-taxonomies --dry-run
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.8.1 =
+Command-line generation shows real progress, can be resumed, and names its slowest posts. You do not need to regenerate.
 
 = 1.8.0 =
 Regenerate after updating: the link and image fixes change files already exported, and the plugin shows a notice until you do. Also adds automatic clean-up of old statistics (365 days by default) and a hook for MfA Signals on Agent Stats.
