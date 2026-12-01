@@ -460,6 +460,20 @@ class AdminAjaxTest extends TestCase {
         $this->assertStringContainsString( 'Regenerate now', $html );
     }
 
+    public function test_regen_notice_after_upgrade_says_what_the_files_are_and_how_it_runs(): void {
+        $GLOBALS['_mock_transients']['markdown_for_agents_needs_regen'] = [ 'post' ];
+        $GLOBALS['_mock_options']['markdown_for_agents_regen_upgrade']  = '1.8.2';
+
+        try {
+            $html = $this->notices_html();
+        } finally {
+            unset( $GLOBALS['_mock_transients']['markdown_for_agents_needs_regen'], $GLOBALS['_mock_options']['markdown_for_agents_regen_upgrade'] );
+        }
+
+        $this->assertStringContainsString( 'copies of your content that AI agents read', $html );
+        $this->assertStringContainsString( 'in the background in short batches', $html );
+    }
+
     public function test_regen_notice_after_settings_change_keeps_its_wording(): void {
         $GLOBALS['_mock_transients']['markdown_for_agents_needs_regen'] = [ 'post' ];
 
