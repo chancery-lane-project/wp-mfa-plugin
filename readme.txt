@@ -36,7 +36,7 @@ The Chancery Lane Project is a charity that helps organisations reduce emissions
 * Background bulk generation — runs as a WP-Cron job with live progress, so it survives closing the tab and never times out a page request
 * Per-post-type field configuration — choose which meta/ACF fields go in frontmatter or body
 * ACF support with dot notation for nested group fields (e.g. `group.subfield`)
-* Content fields option — use ACF fields as the body content instead of post_content
+* Content fields option — use ACF fields as the body content, instead of or alongside post_content
 * Manifest generation with content hashes and change tracking per post type
 * Incremental export — only re-export changed documents (`--incremental`)
 * Delta file (`changes.json`) for RAG system sync
@@ -248,8 +248,13 @@ In **Settings → Markdown for Agents**, each enabled post type has its own
 "Field Configuration" section with two textareas:
 
 * **Frontmatter fields** — meta or ACF fields added to the YAML frontmatter.
-* **Content fields** — meta or ACF fields used as the body content. When set,
-  `post_content` is automatically excluded.
+* **Content fields** — meta or ACF fields used as the body content, in the
+  order listed. When set, the post body is left out unless you add a
+  `post_content` line, which puts it at that position. For example, to keep
+  the block editor content and add an ACF field after it under its label:
+
+      post_content
+      drafting_notes
 
 Use dot notation for ACF group fields (e.g. `clause_fields.clause_summary`).
 Plain meta keys work too (e.g. `_yoast_wpseo_title`). ACF relationship fields
@@ -328,6 +333,7 @@ wp markdown-agents generate-taxonomies --dry-run
 * Feature: an interrupted `wp markdown-agents generate` carries on where it stopped when you run the same command again within a day, with the same plugin version, repeating at most 10 posts. `--force` starts again from the first post; it was documented before but did nothing.
 * Feature: `wp markdown-agents generate` ends each post type with its average time per post and its five slowest post IDs, so a slow run shows where the time goes. `--debug=markdown-agents` logs every post's time.
 * Feature: `wp markdown-agents generate --sleep=<seconds>` pauses after each post, to spread the load on a busy server.
+* Feature: a post type's Content fields can keep the post body. Add a `post_content` line to the list to export the block editor content at that position, alongside ACF or meta fields such as drafting notes. Before, setting Content fields always left the post body out. Lists without the line work as before.
 * Fix: blocks no longer run together in the Markdown. A Details summary, an image or embed caption, and a table caption are now each on their own line, so a heading after one of them stays a heading and words from neighbouring blocks no longer merge. Sites with Markdown files already exported see the regenerate notice once after updating.
 * Fix: Preformatted blocks are exported as fenced code blocks, so their spacing and line breaks survive when the Markdown is read or rendered. They were plain text before, and the paragraph after them joined the same line.
 * Performance: long command-line runs use less memory. WordPress's in-memory cache is emptied every 500 posts; on a test site with 1,800 heavy posts the peak fell from 122 MB to 105 MB, for under 1% more time.

@@ -29,6 +29,13 @@ class Generator {
 	public const BUNDLE_FAILED   = 'failed';
 
 	/**
+	 * Content fields entry that stands for the post body itself.
+	 *
+	 * @since 1.8.1
+	 */
+	public const POST_CONTENT_FIELD = 'post_content';
+
+	/**
 	 * @since  1.0.0
 	 * @param  array<string, mixed>           $options              Plugin options.
 	 * @param  FrontmatterBuilder             $frontmatter_builder  Builds the frontmatter array.
@@ -649,8 +656,9 @@ class Generator {
 	 * Get the HTML content for a post.
 	 *
 	 * When content fields are configured for the post type, those fields are
-	 * used as the body content and post_content is excluded. Otherwise falls
-	 * back to standard post_content.
+	 * used as the body content, in the order listed. post_content is left out
+	 * unless the list has a `post_content` entry, which puts the post body at
+	 * that position. With no content fields, the body is post_content.
 	 *
 	 * @since  1.1.0
 	 * @param  \WP_Post $post The post.
@@ -669,6 +677,13 @@ class Generator {
 		$parts = array();
 
 		foreach ( $content_fields as $field_path ) {
+			if ( self::POST_CONTENT_FIELD === $field_path ) {
+				if ( '' !== trim( $post->post_content ) ) {
+					$parts[] = $post->post_content;
+				}
+				continue;
+			}
+
 			$value = $this->field_resolver->resolve( $post->ID, $field_path );
 
 			if ( null === $value || '' === $value ) {
