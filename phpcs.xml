@@ -3,6 +3,10 @@
 	<description>WordPress coding standards for the Markdown for Agents plugin.</description>
 
 	<file>src</file>
+	<file>markdown-for-agents.php</file>
+	<file>uninstall.php</file>
+	<file>early-serve.php</file>
+	<file>mu-plugins</file>
 
 	<arg name="basepath" value="."/>
 	<arg name="colors"/>

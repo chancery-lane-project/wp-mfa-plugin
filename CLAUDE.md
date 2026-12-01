@@ -13,7 +13,7 @@ composer install       # also runs Strauss to populate vendor-prefixed/
 composer test          # full PHPUnit suite
 vendor/bin/phpunit tests/Unit/Negotiate/NegotiatorTest.php            # single test file
 vendor/bin/phpunit --filter test_method_name                          # single test
-composer phpcs         # WordPress Coding Standards (src/ only, see phpcs.xml)
+composer phpcs         # WordPress Coding Standards (src/ and the shipped root files, see phpcs.xml)
 composer phpcbf        # auto-fix phpcs violations
 bin/build-release.sh   # build clean vendor/ for WordPress.org release
 ```
@@ -38,7 +38,7 @@ Hook-ordering constraints are deliberate and commented in `Plugin.php`: meta-box
 
 ## Tests
 
-PHPUnit 9.6 unit tests only (`tests/Unit/`, mirrors `src/` structure). No WordPress install needed: `tests/mocks/wordpress-mocks.php` stubs WP functions (add stubs there as required), and `tests/mocks/namespace-mocks.php` shims PHP built-ins like `header()` via namespace-scoped functions (sent headers land in `$GLOBALS['_mock_sent_headers']`). Tests define the `WP_MFA_TESTING` constant.
+PHPUnit 9.6 unit tests only (`tests/Unit/`, mirrors `src/` structure). No WordPress install needed: `tests/mocks/wordpress-mocks.php` stubs WP functions (add stubs there as required), and `tests/mocks/namespace-mocks.php` shims PHP built-ins like `header()` via namespace-scoped functions (sent headers land in `$GLOBALS['_mock_sent_headers']`). Tests define the `WP_MFA_TESTING` constant. `composer.json` pins `config.platform.php` to 8.1, the plugin's minimum, so the lock installs and the suite runs on any supported PHP; keep that pin when updating dependencies.
 
 ## Conventions
 
@@ -47,5 +47,5 @@ PHPUnit 9.6 unit tests only (`tests/Unit/`, mirrors `src/` structure). No WordPr
 - UK English spelling in comments and docs.
 - Version lives in three places: the plugin header and `MARKDOWN_FOR_AGENTS_VERSION` in `markdown-for-agents.php`, and the stable tag/changelog in `readme.txt`. Bump all together.
 - Public filters/actions are documented in `README.md` — update it when adding one.
-- When a release changes the paths, links or frontmatter of files already exported, raise `Migrator::REGEN_REQUIRED_VERSION` to that version. Upgrading sites then get the "regenerate" admin notice once.
+- When a release changes the paths, links, frontmatter or body Markdown of files already exported, raise `Migrator::REGEN_REQUIRED_VERSION` to that version. Upgrading sites then get the "regenerate" admin notice once.
 - The root `index.md` export declares `okf_version: "0.1"` (OKF spec pin, see `docs/plans/SPEC.md`). Review this pin against the current OKF spec on every major release of the plugin.

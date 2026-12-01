@@ -19,7 +19,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-$options = get_option( 'markdown_for_agents_options', array() );
+$mfa_options = get_option( 'markdown_for_agents_options', array() );
 
 delete_option( 'markdown_for_agents_options' );
 delete_option( 'markdown_for_agents_bundle_hash' );
@@ -49,7 +49,7 @@ wp_clear_scheduled_hook( 'markdown_for_agents_prune_stats' );
 global $wpdb;
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}mfa_access_stats" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-if ( ! empty( $options['delete_files_on_uninstall'] ) ) {
+if ( ! empty( $mfa_options['delete_files_on_uninstall'] ) ) {
 	// Use BundleGenerator so the bundle path stays in one place; the plugin's
 	// autoloader is not loaded during uninstall, so require it here.
 	$mfa_autoload = __DIR__ . '/vendor/autoload.php';
@@ -57,10 +57,10 @@ if ( ! empty( $options['delete_files_on_uninstall'] ) ) {
 	if ( file_exists( $mfa_autoload ) ) {
 		require_once $mfa_autoload;
 
-		$bundle = ( new Tclp\WpMarkdownForAgents\Generator\BundleGenerator( is_array( $options ) ? $options : array() ) )->bundle_path();
+		$mfa_bundle = ( new Tclp\WpMarkdownForAgents\Generator\BundleGenerator( is_array( $mfa_options ) ? $mfa_options : array() ) )->bundle_path();
 
-		if ( file_exists( $bundle ) ) {
-			unlink( $bundle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+		if ( file_exists( $mfa_bundle ) ) {
+			unlink( $mfa_bundle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
 		}
 	}
 }

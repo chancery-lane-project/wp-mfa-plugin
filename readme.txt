@@ -328,6 +328,8 @@ wp markdown-agents generate-taxonomies --dry-run
 * Feature: an interrupted `wp markdown-agents generate` carries on where it stopped when you run the same command again within a day, with the same plugin version, repeating at most 10 posts. `--force` starts again from the first post; it was documented before but did nothing.
 * Feature: `wp markdown-agents generate` ends each post type with its average time per post and its five slowest post IDs, so a slow run shows where the time goes. `--debug=markdown-agents` logs every post's time.
 * Feature: `wp markdown-agents generate --sleep=<seconds>` pauses after each post, to spread the load on a busy server.
+* Fix: blocks no longer run together in the Markdown. A Details summary, an image or embed caption, and a table caption are now each on their own line, so a heading after one of them stays a heading and words from neighbouring blocks no longer merge. Sites with Markdown files already exported see the regenerate notice once after updating.
+* Fix: Preformatted blocks are exported as fenced code blocks, so their spacing and line breaks survive when the Markdown is read or rendered. They were plain text before, and the paragraph after them joined the same line.
 * Performance: long command-line runs use less memory. WordPress's in-memory cache is emptied every 500 posts; on a test site with 1,800 heavy posts the peak fell from 122 MB to 105 MB, for under 1% more time.
 
 = 1.8.0 =

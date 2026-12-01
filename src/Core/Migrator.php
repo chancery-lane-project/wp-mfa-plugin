@@ -42,11 +42,12 @@ class Migrator {
 	/**
 	 * Most recent release that changed existing exports, so sites upgrading
 	 * from an earlier version must regenerate. Raise it in a release that
-	 * changes paths, links or frontmatter of files already on disk.
+	 * changes paths, links, frontmatter or body Markdown of files already on
+	 * disk.
 	 *
 	 * @since 1.7.3
 	 */
-	private const REGEN_REQUIRED_VERSION = '1.8.0';
+	private const REGEN_REQUIRED_VERSION = '1.8.1';
 
 	/**
 	 * The UA defaults shipped in 1.1.0, before the seen-list existed.

@@ -191,12 +191,101 @@ class ConverterTest extends TestCase {
         $this->assertStringContainsString( 'if ( $a < $b && $b > 0 )', $output );
     }
 
-    public function test_plain_pre_without_wp_block_code_class_is_untouched_by_custom_converter(): void {
-        $html = '<pre>plain preformatted</pre>';
+    /**
+     * @see https://github.com/chancery-lane-project/wp-mfa-plugin/issues/77
+     */
+    public function test_preformatted_block_without_code_is_fenced(): void {
+        $html = '<pre class="wp-block-preformatted">keeps   its   spacing</pre>';
 
         $output = $this->converter->convert( $html );
 
-        $this->assertStringContainsString( 'plain preformatted', $output );
+        $this->assertSame( "```\nkeeps   its   spacing\n```", trim( $output ) );
+    }
+
+    public function test_preformatted_block_keeps_line_breaks_and_drops_inline_tags(): void {
+        $html = '<pre class="wp-block-preformatted">line <strong>one</strong><br>line &amp; two</pre>';
+
+        $output = $this->converter->convert( $html );
+
+        $this->assertSame( "```\nline one\nline & two\n```", trim( $output ) );
+    }
+
+    public function test_preformatted_fence_is_longer_than_backticks_inside(): void {
+        $html = '<pre>before ``` after</pre>';
+
+        $output = $this->converter->convert( $html );
+
+        $this->assertSame( "````\nbefore ``` after\n````", trim( $output ) );
+    }
+
+    /**
+     * @see https://github.com/chancery-lane-project/wp-mfa-plugin/issues/76
+     */
+    public function test_paragraph_after_preformatted_starts_its_own_block(): void {
+        $html = '<pre class="wp-block-preformatted">spacing</pre><p>Inline <code>x</code> sits.</p>';
+
+        $output = $this->converter->convert( $html );
+
+        $this->assertStringContainsString( "```\n\nInline `x` sits.", $output );
+    }
+
+    public function test_paragraph_after_non_gutenberg_code_block_starts_its_own_block(): void {
+        $html = '<pre><code class="language-php">echo 1;</code></pre><p>After.</p>';
+
+        $output = $this->converter->convert( $html );
+
+        $this->assertSame( "```php\necho 1;\n```\n\nAfter.", trim( $output ) );
+    }
+
+    // -----------------------------------------------------------------------
+    // Block-level elements without a Markdown equivalent (#76)
+    // -----------------------------------------------------------------------
+
+    public function test_heading_after_details_summary_stays_a_heading(): void {
+        $html = '<details class="wp-block-details"><summary>Summary two</summary>'
+            . '<h3 class="wp-block-heading">Inner heading</h3><p>Hidden.</p></details><p>After.</p>';
+
+        $output = $this->converter->convert( $html );
+
+        $this->assertSame( "Summary two\n\n### Inner heading\n\nHidden.\n\nAfter.", trim( $output ) );
+    }
+
+    public function test_figcaptions_images_and_buttons_are_separate_blocks(): void {
+        $html = '<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">https://example.org/v</div>'
+            . '<figcaption class="wp-element-caption">Embed caption</figcaption></figure>'
+            . '<figure class="wp-block-image"><img src="https://example.org/a.png" alt="Alt text"/>'
+            . '<figcaption class="wp-element-caption">Image caption</figcaption></figure>'
+            . '<div class="wp-block-buttons"><div class="wp-block-button">'
+            . '<a class="wp-block-button__link" href="https://example.org/cta">CTA button</a></div></div>';
+
+        $output = $this->converter->convert( $html );
+
+        $this->assertStringContainsString( "Embed caption\n\n![Alt text](https://example.org/a.png)", $output );
+        $this->assertStringContainsString( "![Alt text](https://example.org/a.png)\n\nImage caption", $output );
+        $this->assertStringContainsString( "Image caption\n\n[CTA button](https://example.org/cta)", $output );
+    }
+
+    public function test_table_caption_is_followed_by_a_blank_line(): void {
+        $html = '<figure class="wp-block-table"><table><thead><tr><th>A</th></tr></thead>'
+            . '<tbody><tr><td>1</td></tr></tbody></table>'
+            . '<figcaption class="wp-element-caption">Table caption</figcaption></figure>'
+            . '<pre class="wp-block-code"><code>echo 1;</code></pre>';
+
+        $output = $this->converter->convert( $html );
+
+        $this->assertStringContainsString( "Table caption\n\n", $output );
+    }
+
+    public function test_block_element_after_a_paragraph_adds_no_extra_blank_lines(): void {
+        $output = $this->converter->convert( "<p>One.</p>\n<figure><figcaption>Cap</figcaption></figure>\n<p>Two.</p>" );
+
+        $this->assertSame( "One.\n\nCap\n\nTwo.", trim( $output ) );
+    }
+
+    public function test_empty_block_element_adds_no_blank_lines(): void {
+        $output = $this->converter->convert( '<p>One.</p><figure></figure><p>Two.</p>' );
+
+        $this->assertSame( "One.\n\nTwo.", trim( $output ) );
     }
 
     // --- Link text stays inline ---
