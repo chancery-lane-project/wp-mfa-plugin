@@ -10,6 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 use Tclp\WpMarkdownForAgents\Vendor\League\HTMLToMarkdown\Environment;
 use Tclp\WpMarkdownForAgents\Vendor\League\HTMLToMarkdown\HtmlConverter;
+use Tclp\WpMarkdownForAgents\Generator\Converters\BlockElementConverter;
 use Tclp\WpMarkdownForAgents\Generator\Converters\CodeBlockConverter;
 use Tclp\WpMarkdownForAgents\Generator\Converters\LinkConverter;
 use Tclp\WpMarkdownForAgents\Generator\Converters\TableConverter;
@@ -18,8 +19,8 @@ use Tclp\WpMarkdownForAgents\Generator\Converters\TableConverter;
  * Converts HTML to Markdown.
  *
  * Wraps league/html-to-markdown v5.x with custom converters
- * (TableConverter, CodeBlockConverter, LinkConverter) and HTML entity
- * clean-up.
+ * (TableConverter, CodeBlockConverter, BlockElementConverter, LinkConverter)
+ * and HTML entity clean-up.
  *
  * @since  1.0.0
  * @package Tclp\WpMarkdownForAgents\Generator
@@ -68,6 +69,7 @@ class Converter {
 		// built-in converters are registered before we add our custom ones.
 		$environment = Environment::createDefaultEnvironment( $merged_options );
 		$environment->addConverter( new TableConverter() );
+		$environment->addConverter( new BlockElementConverter() );
 		$environment->addConverter( new CodeBlockConverter() );
 		$environment->addConverter( new LinkConverter() );
 

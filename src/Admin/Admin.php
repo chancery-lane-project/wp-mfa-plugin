@@ -422,7 +422,7 @@ class Admin {
 		$message = '' !== $upgrade
 			? sprintf(
 				/* translators: %s: plugin version number. */
-				__( 'Markdown for Agents was updated to %s. The Markdown files are copies of your content that AI agents read, and they need regenerating: links, frontmatter and child page paths have changed. Regeneration runs in the background in short batches and removes files left at old paths.', 'markdown-for-agents-and-statistics' ),
+				__( 'Markdown for Agents was updated to %s. The Markdown files are copies of your content that AI agents read, and they need regenerating to match how this version writes them. Regeneration runs in the background in short batches and removes files left at old paths.', 'markdown-for-agents-and-statistics' ),
 				$upgrade
 			)
 			: __( 'Markdown for Agents: settings changed since the last bulk run. Existing Markdown files may be out of date until you regenerate.', 'markdown-for-agents-and-statistics' );
