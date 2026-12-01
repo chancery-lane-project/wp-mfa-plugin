@@ -6,7 +6,7 @@
 .superpowers
 
 phpcs.xml.dist
-phpunit.xml.dist
+phpunit.xml
 
 # ignore OS generated files
 ehthumbs.db

@@ -38,5 +38,4 @@ use Tclp\WpMarkdownForAgents\Core\Plugin;
 register_activation_hook( __FILE__, array( Activator::class, 'activate' ) );
 register_deactivation_hook( __FILE__, array( Deactivator::class, 'deactivate' ) );
 
-$plugin = new Plugin();
-$plugin->run();
+( new Plugin() )->run();

@@ -2,7 +2,7 @@
 
 > Serve pre-generated Markdown files to AI agents via HTTP content negotiation.
 
-[![PHP 8.0+](https://img.shields.io/badge/PHP-8.0%2B-blue)](https://www.php.net/)
+[![PHP 8.1+](https://img.shields.io/badge/PHP-8.1%2B-blue)](https://www.php.net/)
 [![WordPress 6.3+](https://img.shields.io/badge/WordPress-6.3%2B-blue)](https://wordpress.org/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
@@ -38,7 +38,7 @@ A WordPress plugin for [The Chancery Lane Project](https://chancerylane.uk) that
 
 ## Requirements
 
-- PHP 8.0+
+- PHP 8.1+
 - WordPress 6.3+
 
 ---
@@ -398,7 +398,7 @@ composer test          # run PHPUnit
 composer phpcs         # run WordPress Coding Standards
 ```
 
-Tests use PHPUnit 9.6 with namespace-scoped function mocks (no extensions required).
+Tests use PHPUnit 9.6 with namespace-scoped function mocks (no extensions required). Composer resolves development dependencies for PHP 8.1 (`config.platform` in `composer.json`), so the suite runs on any PHP version the plugin supports.
 
 ---
 
