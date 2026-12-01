@@ -181,6 +181,105 @@ class GeneratorTest extends TestCase {
     }
 
     // -----------------------------------------------------------------------
+    // Content fields (#79)
+    // -----------------------------------------------------------------------
+
+    /**
+     * The HTML body built for a post with the given Content fields list.
+     *
+     * Field values and labels come from $values and $labels; the post body
+     * is '<p>Clause body</p>' unless $post_content is given.
+     *
+     * @param string[]              $content_fields Content fields list.
+     * @param array<string, string> $values         Field path => value.
+     * @param array<string, string> $labels         Field path => label.
+     * @param string[]              $resolved       Receives each field path the resolver is asked for.
+     */
+    private function body_for_content_fields( array $content_fields, array $values, array $labels = [], string $post_content = '<p>Clause body</p>', array &$resolved = [] ): string {
+        $resolver = $this->createMock( FieldResolver::class );
+        $resolver->method( 'resolve' )->willReturnCallback(
+            function ( int $post_id, string $path ) use ( $values, &$resolved ) {
+                $resolved[] = $path;
+                return $values[ $path ] ?? null;
+            }
+        );
+        $resolver->method( 'resolve_label' )->willReturnCallback(
+            fn ( int $post_id, string $path ) => $labels[ $path ] ?? null
+        );
+
+        $html = null;
+        $this->frontmatter_builder->method( 'build' )->willReturn( [] );
+        $this->content_filter->method( 'filter' )->willReturnCallback(
+            function ( string $input ) use ( &$html ): string {
+                $html = $input;
+                return $input;
+            }
+        );
+        $this->converter->method( 'convert' )->willReturn( '' );
+
+        $generator = new Generator(
+            [
+                'post_types'        => [ 'post' ],
+                'export_dir'        => $this->export_subdir,
+                'post_type_configs' => [ 'post' => [ 'content_fields' => $content_fields ] ],
+            ],
+            $this->frontmatter_builder,
+            $this->content_filter,
+            $this->converter,
+            $this->yaml_formatter,
+            $this->file_writer,
+            $resolver
+        );
+        $generator->get_post_markdown( $this->make_post( [ 'post_content' => $post_content ] ) );
+
+        return (string) $html;
+    }
+
+    public function test_content_fields_without_post_content_leave_the_body_out(): void {
+        $html = $this->body_for_content_fields(
+            [ 'drafting_notes' ],
+            [ 'drafting_notes' => '<p>Notes</p>' ],
+            [ 'drafting_notes' => 'Drafting notes' ]
+        );
+
+        $this->assertSame( "<h2>Drafting notes</h2>\n\n<p>Notes</p>", $html );
+    }
+
+    public function test_post_content_entry_keeps_the_body_before_the_fields(): void {
+        $resolved = [];
+        $html     = $this->body_for_content_fields(
+            [ 'post_content', 'drafting_notes' ],
+            [ 'drafting_notes' => '<p>Notes</p>' ],
+            [ 'drafting_notes' => 'Drafting notes' ],
+            '<p>Clause body</p>',
+            $resolved
+        );
+
+        $this->assertSame( "<p>Clause body</p>\n\n<h2>Drafting notes</h2>\n\n<p>Notes</p>", $html );
+        $this->assertSame( [ 'drafting_notes' ], $resolved, 'post_content is the post body, not a meta field.' );
+    }
+
+    public function test_post_content_entry_follows_the_list_order(): void {
+        $html = $this->body_for_content_fields(
+            [ 'summary', 'post_content' ],
+            [ 'summary' => 'Short summary' ]
+        );
+
+        $this->assertSame( "<p>Short summary</p>\n\n<p>Clause body</p>", $html );
+    }
+
+    public function test_empty_post_body_adds_nothing(): void {
+        $html = $this->body_for_content_fields(
+            [ 'post_content', 'summary' ],
+            [ 'summary' => '<p>Short summary</p>' ],
+            [],
+            ''
+        );
+
+        $this->assertSame( '<p>Short summary</p>', $html );
+    }
+
+    // -----------------------------------------------------------------------
     // generate_post()
     // -----------------------------------------------------------------------
 

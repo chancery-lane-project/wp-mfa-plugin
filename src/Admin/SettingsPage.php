@@ -653,7 +653,7 @@ class SettingsPage {
 		$fields  = (array) ( $configs[ $type_slug ]['content_fields'] ?? array() );
 
 		echo '<textarea name="' . esc_attr( Options::OPTION_KEY ) . '[post_type_configs][' . esc_attr( $type_slug ) . '][content_fields]" rows="4" class="large-text">' . esc_textarea( implode( "\n", $fields ) ) . '</textarea>';
-		echo '<p class="description">' . esc_html__( 'ACF or meta fields to use as the body content. When set, post_content is automatically excluded. One per line. Use dot notation for ACF groups.', 'markdown-for-agents-and-statistics' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'ACF or meta fields to use as the body content, in this order. One per line. Use dot notation for ACF groups. The post body is left out unless you add a post_content line where it should go.', 'markdown-for-agents-and-statistics' ) . '</p>';
 	}
 
 	/**
