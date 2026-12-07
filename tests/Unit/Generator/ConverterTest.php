@@ -265,6 +265,21 @@ class ConverterTest extends TestCase {
         $this->assertStringContainsString( "Image caption\n\n[CTA button](https://example.org/cta)", $output );
     }
 
+    public function test_image_without_caption_is_separate_from_the_heading_after_it(): void {
+        $html = '<figure class="wp-block-image size-large"><img src="/a.jpg" alt="A"/></figure>'
+            . '<h2 class="wp-block-heading">Heading</h2>';
+
+        $this->assertSame( "![A](/a.jpg)\n\n## Heading", trim( $this->converter->convert( $html ) ) );
+    }
+
+    public function test_images_without_captions_are_separate_blocks(): void {
+        $html = '<figure class="wp-block-image size-large"><img src="/a.jpg" alt="A"/></figure>'
+            . '<figure class="wp-block-image size-large"><img src="/b.jpg" alt="B"/></figure>'
+            . '<p>Next paragraph.</p>';
+
+        $this->assertSame( "![A](/a.jpg)\n\n![B](/b.jpg)\n\nNext paragraph.", trim( $this->converter->convert( $html ) ) );
+    }
+
     public function test_table_caption_is_followed_by_a_blank_line(): void {
         $html = '<figure class="wp-block-table"><table><thead><tr><th>A</th></tr></thead>'
             . '<tbody><tr><td>1</td></tr></tbody></table>'
