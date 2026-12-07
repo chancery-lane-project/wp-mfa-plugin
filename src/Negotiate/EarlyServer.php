@@ -301,7 +301,11 @@ class EarlyServer {
 	 *
 	 * Candidates follow ExportPolicy's default layout: for each enabled post
 	 * type, {type}/{last segment}.md and, for nested paths,
-	 * {type}/{full path}.md; then, for each taxonomy directory present,
+	 * {type}/{full path}.md, then the full path with leading segments
+	 * dropped one at a time. The shorter paths find children of a
+	 * hierarchical post type whose URL starts with a rewrite base:
+	 * /city/lagos/trends/ is exported to city/lagos/trends.md. Then, for
+	 * each taxonomy directory present,
 	 * taxonomy/{taxonomy}/{last segment}.md. They are tried in that order and
 	 * the taxonomy directories are only listed if no post matches, because
 	 * every file-system call counts on hosts with slow storage. A candidate is
@@ -374,14 +378,22 @@ class EarlyServer {
 	 * @return \Generator<int, string>
 	 */
 	private function candidates( string $base, array $segments ): \Generator {
-		$last   = sanitize_file_name( (string) end( $segments ) );
-		$nested = implode( '/', array_map( 'sanitize_file_name', $segments ) );
-		$seen   = array();
+		$clean = array_map( 'sanitize_file_name', $segments );
+		$last  = (string) end( $clean );
 
+		// Last segment first, then the full path, then the full path less
+		// one leading segment at a time (the rewrite base of a hierarchical
+		// post type, which can itself be more than one segment).
+		$relative = array( $last );
+		for ( $i = 0, $count = count( $clean ); $i < $count - 1; $i++ ) {
+			$relative[] = implode( '/', array_slice( $clean, $i ) );
+		}
+
+		$seen = array();
 		foreach ( (array) ( $this->options['post_types'] ?? array() ) as $type ) {
-			$type  = sanitize_file_name( (string) $type );
-			$paths = count( $segments ) > 1 ? array( $type . '/' . $last . '.md', $type . '/' . $nested . '.md' ) : array( $type . '/' . $last . '.md' );
-			foreach ( $paths as $candidate ) {
+			$type = sanitize_file_name( (string) $type );
+			foreach ( $relative as $path ) {
+				$candidate = $type . '/' . $path . '.md';
 				if ( ! isset( $seen[ $candidate ] ) ) {
 					$seen[ $candidate ] = true;
 					yield $candidate;
