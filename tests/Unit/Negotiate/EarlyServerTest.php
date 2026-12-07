@@ -97,6 +97,36 @@ class EarlyServerTest extends TestCase {
         $this->assertSame( 9, $match['object_id'] );
     }
 
+    public function test_resolves_child_of_hierarchical_post_type_under_its_rewrite_base(): void {
+        // A hierarchical CPT exports a child to {type}/{parent}/{child}.md,
+        // but its URL starts with the type's rewrite base.
+        $this->export( 'city/lagos/trends.md', 'https://example.com/city/lagos/trends/', 'city', 21 );
+
+        $match = $this->server( [ 'post_types' => [ 'post', 'page', 'city' ] ] )->resolve( '/city/lagos/trends/' );
+
+        $this->assertSame( 21, $match['object_id'] );
+    }
+
+    public function test_resolves_child_under_a_rewrite_base_of_several_segments(): void {
+        $this->export( 'report/5th-edition/blueprint.md', 'https://example.com/resources/reports/5th-edition/blueprint/', 'report', 33 );
+
+        $match = $this->server( [ 'post_types' => [ 'post', 'page', 'report' ] ] )->resolve( '/resources/reports/5th-edition/blueprint/' );
+
+        $this->assertSame( 33, $match['object_id'] );
+    }
+
+    public function test_children_with_the_same_slug_resolve_to_their_own_parent(): void {
+        $this->export( 'city/lagos/trends.md', 'https://example.com/city/lagos/trends/', 'city', 21 );
+        $this->export( 'city/london/trends.md', 'https://example.com/city/london/trends/', 'city', 22 );
+        $this->export( 'city/trends.md', 'https://example.com/city/trends/', 'city', 20 );
+
+        $server = $this->server( [ 'post_types' => [ 'post', 'page', 'city' ] ] );
+
+        $this->assertSame( 22, $server->resolve( '/city/london/trends/' )['object_id'] );
+        $this->assertSame( 21, $server->resolve( '/city/lagos/trends' )['object_id'] );
+        $this->assertSame( 20, $server->resolve( '/city/trends/' )['object_id'] );
+    }
+
     public function test_resolves_taxonomy_archive_from_its_directory(): void {
         $this->export( 'taxonomy/clause-type/green-leases.md', 'https://example.com/clause-type/green-leases/', 'taxonomy_archive', 0, 15 );
 
