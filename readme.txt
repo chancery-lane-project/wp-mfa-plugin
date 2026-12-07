@@ -495,7 +495,7 @@ wp markdown-agents generate-taxonomies --dry-run
 == Upgrade Notice ==
 
 = 1.8.1 =
-Command-line generation shows real progress, can be resumed, and names its slowest posts. You do not need to regenerate.
+Regenerate after updating: blocks no longer run together and Preformatted blocks are fenced, which changes files already exported, and the plugin shows a notice until you do. Also: command-line generation shows real progress, can be resumed and names its slowest posts, and early serving now answers child pages of custom post types.
 
 = 1.8.0 =
 Regenerate after updating: the link and image fixes change files already exported, and the plugin shows a notice until you do. Also adds automatic clean-up of old statistics (365 days by default) and a hook for MfA Signals on Agent Stats.
