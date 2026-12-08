@@ -115,6 +115,14 @@ class Generator {
 		$html        = $this->content_filter->filter( $html );
 		$markdown    = $this->converter->convert( $html, $post );
 
+		// The title also leads the body, so a reader that drops the frontmatter still gets it.
+		$title = is_string( $frontmatter['title'] ?? null )
+			? trim( (string) preg_replace( '/\s+/u', ' ', $frontmatter['title'] ) )
+			: '';
+		if ( '' !== $title ) {
+			$markdown = '' === $markdown ? '# ' . $title : '# ' . $title . "\n\n" . $markdown;
+		}
+
 		if ( ! empty( $this->options['include_taxonomy_topics'] ) ) {
 			$topics = $this->build_topics_section( $post );
 			if ( '' !== $topics ) {

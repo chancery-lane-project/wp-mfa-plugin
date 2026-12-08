@@ -994,6 +994,48 @@ class GeneratorTest extends TestCase {
         $this->assertStringContainsString( 'Hello', $output );
     }
 
+    public function test_get_post_markdown_starts_the_body_with_the_title_as_h1(): void {
+        $post = $this->make_post( ['post_type' => 'post', 'post_status' => 'publish'] );
+
+        $this->frontmatter_builder->method( 'build' )->willReturn( ['title' => 'Fossil Free Future'] );
+        $this->content_filter->method( 'filter' )->willReturn( '<h2>Keep it in the ground</h2>' );
+        $this->converter->method( 'convert' )->willReturn( "## Keep it in the ground" );
+        $this->yaml_formatter->method( 'format' )->willReturn( "---\ntitle: Fossil Free Future\n---\n" );
+
+        $output = $this->generator->get_post_markdown( $post );
+
+        $this->assertSame(
+            "---\ntitle: Fossil Free Future\n---\n\n# Fossil Free Future\n\n## Keep it in the ground",
+            $output
+        );
+    }
+
+    public function test_get_post_markdown_title_heading_is_one_line(): void {
+        $post = $this->make_post( ['post_type' => 'post', 'post_status' => 'publish'] );
+
+        $this->frontmatter_builder->method( 'build' )->willReturn( ['title' => "  Two\n lines  "] );
+        $this->content_filter->method( 'filter' )->willReturn( '<p>Hello</p>' );
+        $this->converter->method( 'convert' )->willReturn( 'Hello' );
+        $this->yaml_formatter->method( 'format' )->willReturn( "---\n---\n" );
+
+        $output = $this->generator->get_post_markdown( $post );
+
+        $this->assertStringContainsString( "\n# Two lines\n\nHello", $output );
+    }
+
+    public function test_get_post_markdown_omits_the_heading_when_the_title_is_empty(): void {
+        $post = $this->make_post( ['post_type' => 'post', 'post_status' => 'publish'] );
+
+        $this->frontmatter_builder->method( 'build' )->willReturn( ['title' => ''] );
+        $this->content_filter->method( 'filter' )->willReturn( '<p>Hello</p>' );
+        $this->converter->method( 'convert' )->willReturn( 'Hello' );
+        $this->yaml_formatter->method( 'format' )->willReturn( "---\n---\n" );
+
+        $output = $this->generator->get_post_markdown( $post );
+
+        $this->assertSame( "---\n---\n\nHello", $output );
+    }
+
     public function test_get_post_markdown_renders_content_against_the_permalink_request_uri(): void {
         // Simulates generation from the block editor's meta-box save request.
         $_SERVER['REQUEST_URI']       = '/wp-admin/post.php?post=115&action=edit&meta-box-loader=1&meta-box-loader-nonce=abc123';
