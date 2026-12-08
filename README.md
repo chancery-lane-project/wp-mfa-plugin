@@ -182,8 +182,12 @@ featured_image: "https://example.com/wp-content/uploads/image.jpg"
 # ... taxonomy terms and any configured custom fields
 ---
 
+# Post Title
+
 Post content converted to Markdown.
 ```
+
+The body starts with the title as a level 1 heading, so a reader that drops the frontmatter still gets it. Headings in the post content follow under it.
 
 ### Taxonomy archive
 
