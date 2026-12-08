@@ -85,7 +85,7 @@ echo "(http.host eq " . json_encode($host) . " and (" . implode(" or ", $clauses
 '
 ```
 
-The shipped defaults currently contain 69 strings, but saved site options may
+The shipped defaults contain 72 strings in 1.8.1, but saved site options may
 contain a different list. Review the generated length against the dashboard's
 expression limit and inspect the expression saved by Cloudflare. `contains` is
 case-sensitive, unlike the plugin's UA matching: test the actual UA spelling and
