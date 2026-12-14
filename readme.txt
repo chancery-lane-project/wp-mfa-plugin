@@ -334,9 +334,9 @@ wp markdown-agents generate-taxonomies --dry-run
 * Feature: `wp markdown-agents generate` ends each post type with its average time per post and its five slowest post IDs, so a slow run shows where the time goes. `--debug=markdown-agents` logs every post's time.
 * Feature: `wp markdown-agents generate --sleep=<seconds>` pauses after each post, to spread the load on a busy server.
 * Feature: a post type's Content fields can keep the post body. Add a `post_content` line to the list to export the block editor content at that position, alongside ACF or meta fields such as drafting notes. Before, setting Content fields always left the post body out. Lists without the line work as before.
-* Fix: blocks no longer run together in the Markdown. A Details summary, an image or embed caption, and a table caption are now each on their own line, so a heading after one of them stays a heading and words from neighbouring blocks no longer merge. Sites with Markdown files already exported see the regenerate notice once after updating.
+* Fix: blocks no longer run together in the Markdown. A Details summary, an image or embed caption, and a table caption are now each on their own line, so a heading after one of them stays a heading and words from neighbouring blocks no longer merge. Files already exported change when they are next generated.
 * Fix: Preformatted blocks are exported as fenced code blocks, so their spacing and line breaks survive when the Markdown is read or rendered. They were plain text before, and the paragraph after them joined the same line.
-* Feature: the Markdown body of a post now starts with its title as a level 1 heading (`# Post Title`). The title was only in the frontmatter, so an agent or tool that drops the frontmatter got a body with no title. Files already exported gain the heading when the post is next saved or regenerated; no extra regeneration is needed for it.
+* Feature: the Markdown body of a post now starts with its title as a level 1 heading (`# Post Title`). The title was only in the frontmatter, so an agent or tool that drops the frontmatter got a body with no title. Files already exported gain the heading when they are next generated.
 * Fix: `wp markdown-agents generate-taxonomies`, `generate-indexes` and `prune-stats` now work as documented. They were only registered with underscores (`generate_taxonomies`), which still work.
 * Fix: `wp markdown-agents generate --post-id=<id>` now says why it skips a post, for example because it is password-protected. It said "Failed", as if something had gone wrong.
 * Performance: early serving now answers child pages of hierarchical post types whose URL starts with the type's slug, such as `/city/lagos/trends/`. It could not find their files and left them to WordPress, which served the same Markdown about ten times slower; on one site that was 12% of the Markdown requests early serving should have answered.
@@ -499,7 +499,7 @@ wp markdown-agents generate-taxonomies --dry-run
 == Upgrade Notice ==
 
 = 1.8.1 =
-Regenerate after updating: blocks no longer run together and Preformatted blocks are fenced, which changes files already exported, and the plugin shows a notice until you do. Also: command-line generation shows real progress, can be resumed and names its slowest posts, and early serving now answers child pages of custom post types.
+You do not need to regenerate. Markdown now starts with the post title as a heading and keeps blocks apart; existing files pick this up when they are next generated. Also fixes early serving errors and several WP-CLI commands.
 
 = 1.8.0 =
 Regenerate after updating: the link and image fixes change files already exported, and the plugin shows a notice until you do. Also adds automatic clean-up of old statistics (365 days by default) and a hook for MfA Signals on Agent Stats.
