@@ -338,4 +338,94 @@ class CommandsTest extends TestCase {
         $this->assertNotEmpty( $warnings );
         $this->assertStringContainsString( 'manifest', strtolower( $warnings[0] ) );
     }
+
+    // -----------------------------------------------------------------------
+    // Command names
+    // -----------------------------------------------------------------------
+
+    /**
+     * WP-CLI names a subcommand after its method unless @subcommand says
+     * otherwise, so without the tag the documented, hyphenated name fails.
+     *
+     * @dataProvider hyphenated_commands
+     */
+    public function test_hyphenated_command_names_are_registered_with_the_old_name_as_alias( string $method, string $name ): void {
+        $doc = (string) ( new \ReflectionMethod( Commands::class, $method ) )->getDocComment();
+
+        $this->assertMatchesRegularExpression( '/^\s*\* @subcommand ' . preg_quote( $name, '/' ) . '$/m', $doc );
+        $this->assertMatchesRegularExpression( '/^\s*\* @alias ' . preg_quote( $method, '/' ) . '$/m', $doc );
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function hyphenated_commands(): array {
+        $commands = [];
+        foreach ( ( new \ReflectionClass( Commands::class ) )->getMethods( \ReflectionMethod::IS_PUBLIC ) as $method ) {
+            $name = $method->getName();
+            if ( ! str_starts_with( $name, '__' ) && ! $method->isStatic() && str_contains( $name, '_' ) ) {
+                $commands[ $name ] = [ $name, str_replace( '_', '-', $name ) ];
+            }
+        }
+
+        return $commands;
+    }
+
+    // -----------------------------------------------------------------------
+    // generate --post-id
+    // -----------------------------------------------------------------------
+
+    /**
+     * @dataProvider dry_run
+     * @param array<string, string|bool> $flags
+     */
+    public function test_generate_post_id_says_why_a_post_is_skipped( array $flags ): void {
+        $generator = $this->createMock( Generator::class );
+        $generator->expects( $this->never() )->method( 'generate_post' );
+
+        $this->generate_post_id( $generator, [ 'post_password' => 'secret' ], $flags );
+
+        $this->assertSame( [ 'Skipped: trends (it is password-protected).' ], get_mock_wp_cli_warnings() );
+        $this->assertSame( [], $GLOBALS['_mock_wp_cli_logs'] );
+    }
+
+    /**
+     * @return array<string, array{array<string, bool>}>
+     */
+    public static function dry_run(): array {
+        return [ 'real run' => [ [] ], 'dry run' => [ [ 'dry-run' => true ] ] ];
+    }
+
+    public function test_generate_post_id_still_says_failed_when_the_file_cannot_be_written(): void {
+        $generator = $this->createMock( Generator::class );
+        $generator->expects( $this->once() )->method( 'generate_post' )->willReturn( false );
+
+        $this->generate_post_id( $generator, [] );
+
+        $this->assertSame( [ 'Failed: trends' ], get_mock_wp_cli_warnings() );
+    }
+
+    public function test_generate_post_id_reports_success(): void {
+        $generator = $this->createMock( Generator::class );
+        $generator->expects( $this->once() )->method( 'generate_post' )->willReturn( true );
+
+        $this->generate_post_id( $generator, [] );
+
+        $this->assertSame( [], get_mock_wp_cli_warnings() );
+        $this->assertContains( 'success: Generated: trends', $GLOBALS['_mock_wp_cli_logs'] );
+    }
+
+    /**
+     * @param array<string, mixed>       $props Post properties to override.
+     * @param array<string, string|bool> $flags Extra command flags.
+     */
+    private function generate_post_id( Generator $generator, array $props, array $flags = [] ): void {
+        $GLOBALS['_mock_post_objects'][42] = new \WP_Post( array_merge( [ 'ID' => 42, 'post_name' => 'trends' ], $props ) );
+
+        try {
+            ( new Commands( Options::get_defaults(), $generator ) )->generate( [], array_merge( [ 'post-id' => '42' ], $flags ) );
+        } finally {
+            unset( $GLOBALS['_mock_post_objects'][42] );
+        }
+    }
 }
