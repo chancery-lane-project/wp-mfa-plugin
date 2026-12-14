@@ -453,6 +453,12 @@ if (!function_exists('wp_strip_all_tags')) {
 
 if (!function_exists('sanitize_file_name')) {
     function sanitize_file_name(string $filename): string {
+        // Core checks the current user for a name with two or more separate
+        // dots, and that function does not exist until pluggable.php loads.
+        $collapsed = trim(preg_replace('/\.{2,}/', '.', $filename) ?? $filename, '.-_');
+        if (!empty($GLOBALS['_mock_before_pluggable']) && substr_count($collapsed, '.') > 1) {
+            throw new \Error('Call to undefined function wp_get_current_user()');
+        }
         return preg_replace('/[^a-zA-Z0-9._-]/', '-', $filename) ?? $filename;
     }
 }

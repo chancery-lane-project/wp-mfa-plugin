@@ -141,7 +141,8 @@ file's own front matter has the same path as the request, so a date archive
 whose last segment matches a post's slug is never answered with that post. A
 URL it cannot match carries on to WordPress and is handled as usual. That
 includes the home page, the page set as the posts page (WordPress shows the
-blog index there, which has no Markdown), files moved by the path filters,
+blog index there, which has no Markdown), files moved by the path filters, any
+URL with two or more dots in one segment (such as `/files/report_v.5_final.pdf`),
 and, if `sanitize_file_name()` changes them, slugs with non-ASCII characters.
 
 **Query strings.** A query variable can change what WordPress shows at a path
