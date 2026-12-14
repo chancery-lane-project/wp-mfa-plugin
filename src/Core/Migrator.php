@@ -40,14 +40,14 @@ class Migrator {
 	public const REGEN_VERSION_OPTION_KEY = 'markdown_for_agents_regen_version';
 
 	/**
-	 * Most recent release that changed existing exports, so sites upgrading
-	 * from an earlier version must regenerate. Raise it in a release that
-	 * changes paths, links, frontmatter or body Markdown of files already on
-	 * disk.
+	 * Most recent release whose changes to existing exports are worth asking
+	 * every upgrading site to regenerate for. Raise it only when files left
+	 * as they are would be wrong, such as moved paths or broken links, not
+	 * for better Markdown: files pick that up when they are next generated.
 	 *
 	 * @since 1.7.3
 	 */
-	private const REGEN_REQUIRED_VERSION = '1.8.1';
+	private const REGEN_REQUIRED_VERSION = '1.8.0';
 
 	/**
 	 * The UA defaults shipped in 1.1.0, before the seen-list existed.
