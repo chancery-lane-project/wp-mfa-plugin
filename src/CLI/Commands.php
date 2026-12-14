@@ -371,6 +371,9 @@ class Commands {
 	 *   wp markdown-agents generate-taxonomies --taxonomy=category
 	 *   wp markdown-agents generate-taxonomies --dry-run
 	 *
+	 * @subcommand generate-taxonomies
+	 * @alias generate_taxonomies
+	 *
 	 * @since  1.1.0
 	 * @param  array<int, string>    $args
 	 * @param  array<string, string> $assoc_args
@@ -422,6 +425,9 @@ class Commands {
 	 *   wp markdown-agents generate-indexes
 	 *   wp markdown-agents generate-indexes --dry-run
 	 *
+	 * @subcommand generate-indexes
+	 * @alias generate_indexes
+	 *
 	 * @since  1.6.0
 	 * @param  array<int, string>    $args
 	 * @param  array<string, string> $assoc_args
@@ -456,6 +462,9 @@ class Commands {
 	 *
 	 *   wp markdown-agents prune-stats
 	 *   wp markdown-agents prune-stats --days=30 --yes
+	 *
+	 * @subcommand prune-stats
+	 * @alias prune_stats
 	 *
 	 * @since  1.2.0
 	 * @param  array<int, string>    $args
@@ -494,6 +503,12 @@ class Commands {
 
 		if ( ! $post instanceof \WP_Post ) {
 			\WP_CLI::error( "Post {$post_id} not found." );
+			return;
+		}
+
+		$reason = ExportPolicy::ineligible_reason( $post, $this->options );
+		if ( null !== $reason ) {
+			\WP_CLI::warning( "Skipped: {$post->post_name} ({$reason})." );
 			return;
 		}
 

@@ -52,11 +52,33 @@ final class ExportPolicy {
 	 * @return bool
 	 */
 	public static function is_eligible( \WP_Post $post, array $options ): bool {
-		if ( ! in_array( $post->post_type, self::enabled_post_types( $options ), true )
-			|| 'publish' !== $post->post_status
-			|| '' !== $post->post_password
-			|| get_post_meta( $post->ID, '_markdown_for_agents_excluded', true ) ) {
-			return false;
+		return null === self::ineligible_reason( $post, $options );
+	}
+
+	/**
+	 * Say why a post is not exported, for messages to the person running a
+	 * command. Not translated, like the rest of the WP-CLI output.
+	 *
+	 * @since  1.8.1
+	 * @param  \WP_Post             $post    The post to check.
+	 * @param  array<string, mixed> $options Plugin options.
+	 * @return string|null The first reason found, or null when the post is eligible.
+	 */
+	public static function ineligible_reason( \WP_Post $post, array $options ): ?string {
+		if ( ! in_array( $post->post_type, self::enabled_post_types( $options ), true ) ) {
+			return "its post type, {$post->post_type}, is not enabled in the plugin settings";
+		}
+
+		if ( 'publish' !== $post->post_status ) {
+			return "its status is {$post->post_status}, not publish";
+		}
+
+		if ( '' !== $post->post_password ) {
+			return 'it is password-protected';
+		}
+
+		if ( get_post_meta( $post->ID, '_markdown_for_agents_excluded', true ) ) {
+			return 'it is excluded on its edit screen';
 		}
 
 		/**
@@ -70,7 +92,9 @@ final class ExportPolicy {
 		 * @param  bool     $eligible Always true when the filter runs.
 		 * @param  \WP_Post $post     The post.
 		 */
-		return (bool) apply_filters( 'markdown_for_agents_is_eligible', true, $post );
+		return apply_filters( 'markdown_for_agents_is_eligible', true, $post )
+			? null
+			: 'the markdown_for_agents_is_eligible filter leaves it out';
 	}
 
 	/**

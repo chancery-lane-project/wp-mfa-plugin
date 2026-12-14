@@ -70,6 +70,35 @@ class ExportPolicyTest extends TestCase {
         $this->assertFalse(ExportPolicy::is_eligible($post, self::OPTIONS));
     }
 
+    /**
+     * @dataProvider ineligible_posts
+     * @param array<string, mixed> $props
+     */
+    public function test_ineligible_reason_names_the_cause(array $props, string $expected): void {
+        $this->assertSame($expected, ExportPolicy::ineligible_reason($this->make_post($props), self::OPTIONS));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function ineligible_posts(): array {
+        return [
+            'post type' => [['post_type' => 'attachment'], 'its post type, attachment, is not enabled in the plugin settings'],
+            'status'    => [['post_status' => 'draft'], 'its status is draft, not publish'],
+            'password'  => [['post_password' => 'secret'], 'it is password-protected'],
+        ];
+    }
+
+    public function test_ineligible_reason_for_excluded_filtered_and_eligible_posts(): void {
+        $this->assertNull(ExportPolicy::ineligible_reason($this->make_post(), self::OPTIONS));
+
+        $GLOBALS['_mock_apply_filters']['markdown_for_agents_is_eligible'] = fn() => false;
+        $this->assertSame('the markdown_for_agents_is_eligible filter leaves it out', ExportPolicy::ineligible_reason($this->make_post(), self::OPTIONS));
+
+        $GLOBALS['_mock_post_meta'][42]['_markdown_for_agents_excluded'] = '1';
+        $this->assertSame('it is excluded on its edit screen', ExportPolicy::ineligible_reason($this->make_post(), self::OPTIONS));
+    }
+
     public function test_post_relative_path_sanitises_segments(): void {
         $post = $this->make_post(['post_type' => 'clause', 'post_name' => 'my-clause']);
         $this->assertSame('clause/my-clause.md', ExportPolicy::post_relative_path($post));
