@@ -53,12 +53,15 @@ class EarlyServerTest extends TestCase {
         $GLOBALS['_mock_ob_buffers']   = [];
         $GLOBALS['_mock_options'][ EarlyServer::GUARD_OPTION ] = [ 'hooked' => [], 'checked' => 1 ];
         unset( $GLOBALS['_mock_readfile_path'], $GLOBALS['wp_filter'] );
+
+        // Early serving runs at muplugins_loaded, before pluggable.php.
+        $GLOBALS['_mock_before_pluggable'] = true;
     }
 
     protected function tearDown(): void {
         $this->remove_dir( $this->base );
         $GLOBALS['wpdb'] = $this->previous_wpdb;
-        unset( $GLOBALS['_mock_options'][ EarlyServer::GUARD_OPTION ], $GLOBALS['_mock_options']['show_on_front'], $GLOBALS['_mock_options']['page_for_posts'], $GLOBALS['wp_filter'], $GLOBALS['_mock_readfile_path'] );
+        unset( $GLOBALS['_mock_options'][ EarlyServer::GUARD_OPTION ], $GLOBALS['_mock_options']['show_on_front'], $GLOBALS['_mock_options']['page_for_posts'], $GLOBALS['wp_filter'], $GLOBALS['_mock_readfile_path'], $GLOBALS['_mock_before_pluggable'] );
     }
 
     // -----------------------------------------------------------------------
@@ -163,6 +166,30 @@ class EarlyServerTest extends TestCase {
         } finally {
             unlink( $outside );
         }
+    }
+
+    /**
+     * @dataProvider multi_dot_paths
+     */
+    public function test_a_segment_with_several_dots_is_left_to_wordpress( string $path ): void {
+        $this->assertFalse( $this->server()->maybe_serve( $path, 'GET', 'text/markdown', '', '' ) );
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function multi_dot_paths(): array {
+        return [
+            'last segment'    => [ '/assets/others/City_Profile_Edinburgh_v.5_FINAL.pdf' ],
+            'earlier segment' => [ '/2008/www.example.com/a-post/' ],
+            'encoded dots'    => [ '/2008/www%2Eexample%2Ecom' ],
+        ];
+    }
+
+    public function test_a_segment_with_one_dot_is_still_resolved(): void {
+        $this->export( 'page/about.html.md', 'https://example.com/about.html', 'page', 9 );
+
+        $this->assertSame( 9, $this->server()->resolve( '/about.html' )['object_id'] );
     }
 
     public function test_ignores_a_file_without_front_matter(): void {

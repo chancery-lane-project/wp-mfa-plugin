@@ -314,6 +314,7 @@ class EarlyServer {
 	 * slash.
 	 *
 	 * @since  1.8.0
+	 * @since  1.8.1 Leaves a path with several dots in one segment to WordPress.
 	 * @param  string $path Request path.
 	 * @return array{file: string, permalink: string, object_id: int, object_type: string}|null
 	 */
@@ -323,6 +324,14 @@ class EarlyServer {
 
 		$segments = array_values( array_filter( explode( '/', trim( $relative, '/' ) ), 'strlen' ) );
 		if ( ! $segments ) {
+			return null;
+		}
+
+		// For a name with two or more separate dots, sanitize_file_name()
+		// checks the current user's capabilities, and wp_get_current_user()
+		// does not exist until pluggable.php loads, after must-use plugins.
+		// WordPress slugs have no dots, so no export is missed.
+		if ( preg_grep( '/\.[^.]+\./', $segments ) ) {
 			return null;
 		}
 

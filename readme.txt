@@ -338,6 +338,7 @@ wp markdown-agents generate-taxonomies --dry-run
 * Fix: Preformatted blocks are exported as fenced code blocks, so their spacing and line breaks survive when the Markdown is read or rendered. They were plain text before, and the paragraph after them joined the same line.
 * Feature: the Markdown body of a post now starts with its title as a level 1 heading (`# Post Title`). The title was only in the frontmatter, so an agent or tool that drops the frontmatter got a body with no title. Files already exported gain the heading when the post is next saved or regenerated; no extra regeneration is needed for it.
 * Performance: early serving now answers child pages of hierarchical post types whose URL starts with the type's slug, such as `/city/lagos/trends/`. It could not find their files and left them to WordPress, which served the same Markdown about ten times slower; on one site that was 12% of the Markdown requests early serving should have answered.
+* Fix: early serving no longer answers with a 500 error when an AI agent asks for a URL with two or more dots in one segment, such as `/assets/report_v.5_final.pdf`. Those requests are left to WordPress. Only sites that have switched early serving on were affected.
 * Performance: long command-line runs use less memory. WordPress's in-memory cache is emptied every 500 posts; on a test site with 1,800 heavy posts the peak fell from 122 MB to 105 MB, for under 1% more time.
 
 = 1.8.0 =
