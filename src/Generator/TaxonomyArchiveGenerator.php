@@ -67,6 +67,11 @@ class TaxonomyArchiveGenerator {
 			'post_count' => count( $posts ),
 		);
 
+		$modified = $this->newest_modified( $posts );
+		if ( '' !== $modified ) {
+			$frontmatter['modified'] = $modified;
+		}
+
 		if ( '' !== $term->description ) {
 			$frontmatter['description'] = $term->description;
 		}
@@ -231,6 +236,31 @@ class TaxonomyArchiveGenerator {
 		} while ( count( $posts ) === $batch_size );
 
 		return $all_posts;
+	}
+
+	/**
+	 * The newest modified date among the listed posts, as ISO 8601 UTC.
+	 *
+	 * The archive changes whenever one of its posts does, so this is its own
+	 * modified date. Only listed posts count: a withheld post's date would
+	 * show that it changed.
+	 *
+	 * @since  1.8.1
+	 * @param  \WP_Post[] $posts The posts the archive lists.
+	 * @return string Empty when no listed post has a date.
+	 */
+	private function newest_modified( array $posts ): string {
+		$newest = '';
+
+		foreach ( $posts as $post ) {
+			$date = $post->post_modified_gmt;
+			// MySQL datetimes in one format compare correctly as strings.
+			if ( '0000-00-00 00:00:00' !== $date && $date > $newest ) {
+				$newest = $date;
+			}
+		}
+
+		return '' === $newest ? '' : str_replace( ' ', 'T', $newest ) . 'Z';
 	}
 
 	/**

@@ -200,6 +200,7 @@ slug: climate-law
 term_id: 42
 permalink: "https://example.com/category/climate-law/"
 post_count: 23
+modified: "2026-12-14T10:30:00Z"
 description: "Posts about climate law and policy."
 ---
 
@@ -210,6 +211,8 @@ Posts in this archive: 23
 - [Post Title One](https://example.com/post-title-one/) - Excerpt text here.
 - [Post Title Two](https://example.com/post-title-two/)
 ```
+
+`modified` is the newest `modified` date among the listed posts, so it changes whenever one of them does. It is left out when the archive lists no posts.
 
 ### Latest Posts dates
 
