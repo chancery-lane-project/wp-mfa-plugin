@@ -115,6 +115,57 @@ class TaxonomyArchiveGeneratorTest extends TestCase {
         $this->generator->generate_term( $term );
     }
 
+    public function test_generate_term_sets_modified_to_newest_listed_post(): void {
+        $GLOBALS['_mock_posts'] = [
+            new \WP_Post( ['ID' => 1, 'post_title' => 'Older', 'post_modified_gmt' => '2026-03-01 09:00:00'] ),
+            new \WP_Post( ['ID' => 2, 'post_title' => 'Newest', 'post_modified_gmt' => '2026-12-14 10:30:00'] ),
+            new \WP_Post( ['ID' => 3, 'post_title' => 'Middle', 'post_modified_gmt' => '2026-07-20 18:15:00'] ),
+        ];
+
+        $captured = $this->capture_frontmatter( $this->make_generator() );
+
+        $this->assertSame( '2026-12-14T10:30:00Z', $captured['modified'] ?? null );
+    }
+
+    public function test_generate_term_omits_modified_when_no_posts_listed(): void {
+        $captured = $this->capture_frontmatter( $this->make_generator() );
+
+        $this->assertArrayNotHasKey( 'modified', $captured );
+    }
+
+    public function test_generate_term_modified_ignores_withheld_posts(): void {
+        $GLOBALS['_mock_posts'] = [
+            new \WP_Post( ['ID' => 1, 'post_title' => 'Open', 'post_type' => 'post', 'post_modified_gmt' => '2026-01-01 00:00:00'] ),
+            new \WP_Post( ['ID' => 2, 'post_title' => 'Locked', 'post_type' => 'post', 'post_password' => 'pw', 'post_modified_gmt' => '2026-12-01 00:00:00'] ),
+            new \WP_Post( ['ID' => 3, 'post_title' => 'Excluded', 'post_type' => 'post', 'post_modified_gmt' => '2026-12-02 00:00:00'] ),
+        ];
+        $GLOBALS['_mock_post_meta'][3]['_markdown_for_agents_excluded'] = '1';
+
+        $captured = $this->capture_frontmatter( $this->make_generator( ['post_types' => ['post']] ) );
+        unset( $GLOBALS['_mock_post_meta'][3] );
+
+        $this->assertSame( '2026-01-01T00:00:00Z', $captured['modified'] ?? null );
+    }
+
+    /**
+     * Generate the default term and return the frontmatter passed to the YAML formatter.
+     *
+     * @return array<string, mixed>
+     */
+    private function capture_frontmatter( TaxonomyArchiveGenerator $generator ): array {
+        $captured = [];
+        $this->yaml_formatter->method( 'format' )
+            ->willReturnCallback( function ( array $frontmatter ) use ( &$captured ) {
+                $captured = $frontmatter;
+                return '';
+            } );
+        $this->file_writer->method( 'write' )->willReturn( true );
+
+        $generator->generate_term( $this->make_term() );
+
+        return $captured;
+    }
+
     public function test_generate_term_includes_description_when_set(): void {
         $term = $this->make_term( ['description' => 'About climate law.'] );
 
